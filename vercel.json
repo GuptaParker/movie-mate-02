@@ -6,6 +6,7 @@
     }
   },
   "rewrites": [
-    { "source": "/(.*)", "destination": "/api/index?__vpath=/$1" }
+    { "source": "/", "destination": "/api/index" },
+    { "source": "/:path*", "destination": "/api/index?__vpath=/:path*" }
   ]
 }

@@ -1,14 +1,51 @@
 from pathlib import Path
 from typing import Dict, List, Optional
+from urllib.parse import parse_qsl, urlencode
 
 from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app import auth, poster_resolver
 from app.recommender import HybridRecommender
+
+
+class VercelPathMiddleware:
+    """Restores original request path when Vercel rewrites requests to /api/index."""
+
+    def __init__(self, asgi_app):
+        self.asgi_app = asgi_app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") == "http":
+            qs = scope.get("query_string", b"").decode("latin-1")
+            params = parse_qsl(qs, keep_blank_values=True)
+            vpath = None
+            kept = []
+            for k, v in params:
+                if k == "__vpath" and vpath is None:
+                    vpath = v
+                else:
+                    kept.append((k, v))
+
+            cur_path = scope.get("path", "/")
+            new_path = None
+            if vpath is not None and vpath not in ("/$1", "/:path*", "$1", ":path*"):
+                new_path = "/" + vpath.lstrip("/")
+            elif cur_path.rstrip("/") == "/api/index" or cur_path in ("/$1", "/:path*"):
+                new_path = "/"
+            elif cur_path.startswith("/api/index/"):
+                new_path = "/" + cur_path[len("/api/index/"):].lstrip("/")
+
+            if new_path is not None or vpath is not None:
+                scope = dict(scope)
+                if new_path is not None:
+                    scope["path"] = new_path
+                    scope["raw_path"] = new_path.encode("utf-8")
+                scope["query_string"] = urlencode(kept).encode("latin-1")
+
+        await self.asgi_app(scope, receive, send)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
@@ -27,6 +64,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(VercelPathMiddleware)
 
 recommender: Optional[HybridRecommender] = None
 
