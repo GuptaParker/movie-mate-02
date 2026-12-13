@@ -1,0 +1,58 @@
+{
+  "total_catalog_movies": 28410,
+  "tmdb_movies": 24006,
+  "netflix_movies": 6135,
+  "movielens_catalog_items": 62423,
+  "collaborative_users": 944,
+  "collaborative_items": 1621,
+  "total_ratings": 98502,
+  "raw_ratings": 100003,
+  "avg_rating": 3.53,
+  "unique_genres": 44,
+  "top_genres": {
+    "Drama": 11490,
+    "Comedy": 7988,
+    "Thriller": 5265,
+    "Action": 4455,
+    "Romance": 3987,
+    "Horror": 3282,
+    "Crime": 2780,
+    "Adventure": 2473,
+    "International Movies": 2189,
+    "Science Fiction": 2098,
+    "Family": 1837,
+    "Dramas": 1625
+  },
+  "eval_metrics": {
+    "system": {
+      "rmse": 1.1675,
+      "mae": 0.9721,
+      "precision_at_10": 0.0668,
+      "recall_at_10": 0.0667,
+      "ndcg_at_10": 0.0892
+    },
+    "content": {
+      "rmse": 1.0522,
+      "mae": 0.8412,
+      "precision_at_10": 0.0072,
+      "recall_at_10": 0.0054,
+      "ndcg_at_10": 0.0098
+    },
+    "collaborative": {
+      "rmse": 0.9328,
+      "mae": 0.7317,
+      "precision_at_10": 0.0904,
+      "recall_at_10": 0.0704,
+      "ndcg_at_10": 0.1128
+    },
+    "hybrid": {
+      "rmse": 0.9363,
+      "mae": 0.7401,
+      "precision_at_10": 0.0972,
+      "recall_at_10": 0.0766,
+      "ndcg_at_10": 0.1133
+    }
+  },
+  "bayesian_m": 76.0,
+  "bayesian_C": 6.23
+}

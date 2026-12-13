@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Movie Mate — Hybrid Movie Recommendation System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="spatial-ambient" aria-hidden="true">
+    <div class="spatial-orb orb-1"></div>
+    <div class="spatial-orb orb-2"></div>
+    <div class="spatial-orb orb-3"></div>
+    <div class="spatial-grid-floor"></div>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" onclick="switchTab('hybrid')" style="cursor:pointer;">
+        <div class="brand-logo-wrap" aria-hidden="true">
+          <svg class="brand-svg" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="minimalPlayGrad" x1="8" y1="6" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#fde68a"/>
+                <stop offset="100%" stop-color="#f59e0b"/>
+              </linearGradient>
+            </defs>
+            <rect x="4" y="6" width="24" height="20" rx="6" stroke="rgba(255,255,255,0.45)" stroke-width="1.6"/>
+            <path d="M13.5 11.8C13.5 11.2 14.15 10.85 14.65 11.15L21.3 15.35C21.78 15.65 21.78 16.35 21.3 16.65L14.65 20.85C14.15 21.15 13.5 20.8 13.5 20.2V11.8Z" fill="url(#minimalPlayGrad)"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">
+            <span class="brand-gradient">Movie Mate</span>
+          </div>
+          <div class="brand-sub">System Basis + Personal Interest Hybrid Engine</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist">
+        <button class="nav-tab active" data-tab="hybrid" onclick="switchTab('hybrid')">
+          <span>⚡ Hybrid For You</span>
+        </button>
+        <button class="nav-tab" data-tab="system" onclick="switchTab('system')">
+          <span>🎬 System Discovery</span>
+        </button>
+        <button class="nav-tab" data-tab="profile" onclick="switchTab('profile')">
+          <span>❤️ My Taste Studio</span>
+          <span class="badge-count" id="profileBadge">0</span>
+        </button>
+      </nav>
+
+      <!-- User Option & Login Controls -->
+      <div class="user-nav-slot" id="userNavSlot">
+        <button class="user-pill-btn" onclick="openAuthModal('login')">
+          <span class="user-avatar-mini">👤</span>
+          <span>Sign In</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: HYBRID FOR YOU -->
+    <section id="tab-hybrid" class="view-section active">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">
+              <span>Hybrid Personal Interest &amp; System Engine</span>
+              <span class="chip mono" id="hybridModeBadge">Initializing...</span>
+            </div>
+            <div class="panel-sub">
+              Combines <strong>Personal Interest Prediction</strong> (SVD Collaborative Filtering + Live Content Profile) with <strong>System Basis</strong> (Bayesian Weighted Rating &amp; Metadata).
+            </div>
+          </div>
+          <div class="btn-group">
+            <button class="secondary-btn" onclick="switchTab('profile')">+ Rate Movies to Personalize</button>
+            <button class="primary-btn" onclick="loadHybridRecommendations()">↻ Refresh Recommendations</button>
+          </div>
+        </div>
+
+        <div class="controls-grid">
+          <!-- Identity / Mode Selector -->
+          <div class="control-box">
+            <div class="control-label">
+              <span>1. User Prediction Mode</span>
+            </div>
+            <div class="btn-group" style="margin-bottom: 0.65rem;">
+              <button class="pill-btn active" id="modeMyProfileBtn" onclick="setHybridSource('personal')">My Personal Profile</button>
+              <button class="pill-btn" id="modeDatasetBtn" onclick="setHybridSource('dataset')">Dataset User (#0–943)</button>
+            </div>
+            <div id="personalStatusBox" style="font-size: 0.82rem; color: var(--text-muted);">
+              Active signals: <strong id="personalSignalSummary">0 ratings, 0 genres</strong>
+            </div>
+            <div id="datasetUserBox" style="display: none; gap: 0.5rem; align-items: center;">
+              <select id="datasetUserSelect" onchange="onDatasetUserChange()"></select>
+            </div>
+          </div>
+
+          <!-- Hybrid Weight Sliders -->
+          <div class="control-box">
+            <div class="control-label">
+              <span>2. Hybrid Fusion Weights</span>
+              <span class="mono" style="font-size: 0.72rem;" id="effectiveWeightsLabel">CF 40% · CB 40% · SYS 20%</span>
+            </div>
+            <div class="slider-row">
+              <span><span class="dot dot-cf"></span>Collaborative</span>
+              <input type="range" id="sliderCf" min="0" max="100" value="40" oninput="onWeightSlide()" onchange="loadHybridRecommendations()" />
+              <span class="mono" id="valCf">40%</span>
+            </div>
+            <div class="slider-row">
+              <span><span class="dot dot-cb"></span>Content Taste</span>
+              <input type="range" id="sliderCb" min="0" max="100" value="40" oninput="onWeightSlide()" onchange="loadHybridRecommendations()" />
+              <span class="mono" id="valCb">40%</span>
+            </div>
+            <div class="slider-row">
+              <span><span class="dot dot-sys"></span>System Quality</span>
+              <input type="range" id="sliderSys" min="0" max="100" value="20" oninput="onWeightSlide()" onchange="loadHybridRecommendations()" />
+              <span class="mono" id="valSys">20%</span>
+            </div>
+            <div class="fusion-meter" title="Live Hybrid Signal Balance">
+              <div class="fusion-seg fusion-cf" id="fusionCf" style="width:40%"></div>
+              <div class="fusion-seg fusion-cb" id="fusionCb" style="width:40%"></div>
+              <div class="fusion-seg fusion-sys" id="fusionSys" style="width:20%"></div>
+            </div>
+          </div>
+
+          <!-- Filters & Presets -->
+          <div class="control-box">
+            <div class="control-label">
+              <span>3. Filter &amp; Model Presets</span>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.45rem; margin-bottom: 0.6rem;">
+              <select id="hybridGenreFilter" onchange="loadHybridRecommendations()">
+                <option value="All">All Genres</option>
+              </select>
+              <select id="hybridPlatformFilter" onchange="loadHybridRecommendations()">
+                <option value="All">All Platforms</option>
+              </select>
+              <select id="hybridYearFilter" onchange="loadHybridRecommendations()">
+                <option value="">All Eras</option>
+                <option value="2015">2015+</option>
+                <option value="2005">2005+</option>
+                <option value="1995">1995+</option>
+              </select>
+            </div>
+            <div class="btn-group">
+              <button class="pill-btn" onclick="applyWeightPreset(40,40,20)">Balanced</button>
+              <button class="pill-btn" onclick="applyWeightPreset(65,25,10)">Personal-First</button>
+              <button class="pill-btn" onclick="applyWeightPreset(15,25,60)">System-First</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mood-strip">
+          <span class="mood-label">Instant Vibe Shift:</span>
+          <div class="btn-group" id="moodPills">
+            <button class="mood-pill active" data-mood="none" onclick="setQuickMood('none', this)">✨ My Profile</button>
+            <button class="mood-pill" data-mood="scifi" onclick="setQuickMood('scifi', this)">🚀 Mind-Bending Sci-Fi</button>
+            <button class="mood-pill" data-mood="thriller" onclick="setQuickMood('thriller', this)">🕵️ Dark Thrillers</button>
+            <button class="mood-pill" data-mood="action" onclick="setQuickMood('action', this)">💥 High-Stakes Action</button>
+            <button class="mood-pill" data-mood="comedy" onclick="setQuickMood('comedy', this)">😂 Feel-Good Comedy</button>
+            <button class="mood-pill" data-mood="drama" onclick="setQuickMood('drama', this)">🏆 Prestige Drama</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Spatial Featured Spotlight -->
+      <div id="hybridHero"></div>
+
+      <!-- Optional Dataset User History Drawer -->
+      <div class="panel" id="datasetUserHistoryPanel" style="display: none;">
+        <div class="panel-header" style="margin-bottom: 0.5rem;">
+          <div>
+            <div class="panel-title" id="datasetUserTitle">Dataset User Profile</div>
+            <div class="panel-sub" id="datasetUserMeta"></div>
+          </div>
+        </div>
+        <div id="datasetUserGenres" class="genre-chips" style="margin-bottom: 0.75rem;"></div>
+        <div id="datasetUserRatedChips" class="btn-group"></div>
+      </div>
+
+      <div class="section-bar">
+        <h2 style="font-size: 1.1rem;" id="hybridGridHeading">Top Hybrid Recommendations</h2>
+        <span class="mono" style="font-size: 0.8rem; color: var(--text-muted);" id="hybridResultCount"></span>
+      </div>
+      <div id="hybridGrid" class="movies-grid"></div>
+    </section>
+
+    <!-- TAB 2: SYSTEM DISCOVERY -->
+    <section id="tab-system" class="view-section">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">System-Based Discovery &amp; Semantic Search</div>
+            <div class="panel-sub">Explore the unified TMDB + Netflix + MovieLens catalog using TF-IDF semantic search and Bayesian Weighted Rating scores.</div>
+          </div>
+        </div>
+        <div class="search-row" style="margin-bottom: 0.9rem;">
+          <input type="text" id="systemSearchInput" placeholder="Search by title, plot theme, director (e.g., Christopher Nolan), or actor..." onkeydown="if(event.key==='Enter') loadSystemBrowse(true)" />
+          <select id="systemGenreFilter" onchange="loadSystemBrowse(true)" style="min-width: 145px;">
+            <option value="All">All Genres</option>
+          </select>
+          <select id="systemPlatformFilter" onchange="loadSystemBrowse(true)" style="min-width: 155px;">
+            <option value="All">All Platforms</option>
+          </select>
+          <button class="primary-btn" onclick="loadSystemBrowse(true)">Search</button>
+        </div>
+        <div class="btn-group" style="margin-bottom: 0.65rem;">
+          <button class="pill-btn active" data-sysmode="trending" onclick="setSystemMode('trending', this)">🔥 Trending</button>
+          <button class="pill-btn" data-sysmode="top_rated" onclick="setSystemMode('top_rated', this)">🏆 Top Weighted Rated</button>
+          <button class="pill-btn" data-sysmode="hidden_gems" onclick="setSystemMode('hidden_gems', this)">💎 Hidden Gems</button>
+          <button class="pill-btn" data-sysmode="classic" onclick="setSystemMode('classic', this)">🎞️ Classics (≤1995)</button>
+        </div>
+        <div class="btn-group" id="systemPlatformPills">
+          <button class="pill-btn active" data-plat="All" onclick="setSystemPlatform('All', this)">🌐 All Platforms</button>
+          <button class="pill-btn" data-plat="Netflix" onclick="setSystemPlatform('Netflix', this)">🔴 Netflix</button>
+          <button class="pill-btn" data-plat="Prime Video" onclick="setSystemPlatform('Prime Video', this)">🔵 Prime Video</button>
+          <button class="pill-btn" data-plat="Disney+" onclick="setSystemPlatform('Disney+', this)">✨ Disney+</button>
+          <button class="pill-btn" data-plat="HBO Max" onclick="setSystemPlatform('HBO Max', this)">🟣 HBO Max</button>
+          <button class="pill-btn" data-plat="Apple TV+" onclick="setSystemPlatform('Apple TV+', this)">⚪ Apple TV+</button>
+          <button class="pill-btn" data-plat="Hulu" onclick="setSystemPlatform('Hulu', this)">🟢 Hulu</button>
+        </div>
+      </div>
+
+      <div class="section-bar">
+        <h2 style="font-size: 1.1rem;" id="systemGridHeading">System Recommendations</h2>
+        <span class="mono" style="font-size: 0.8rem; color: var(--text-muted);" id="systemResultCount"></span>
+      </div>
+      <div id="systemGrid" class="movies-grid"></div>
+      <div style="text-align: center; margin-top: 1.5rem;">
+        <button class="secondary-btn" id="loadMoreSystemBtn" onclick="loadSystemBrowse(false)">Load More Movies</button>
+      </div>
+    </section>
+
+    <!-- TAB 3: MY TASTE STUDIO -->
+    <section id="tab-profile" class="view-section">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Personal Interest Studio</div>
+            <div class="panel-sub">Select genres, keywords, or rate movies (1–5★). Both the Collaborative Filtering fold-in and Content Interest vectors update immediately.</div>
+          </div>
+          <div class="btn-group">
+            <button class="secondary-btn" onclick="clearPersonalProfile()">Reset My Profile</button>
+            <button class="primary-btn" onclick="switchTab('hybrid')">See My Hybrid Recommendations →</button>
+          </div>
+        </div>
+
+        <div class="controls-grid">
+          <div class="control-box">
+            <div class="control-label"><span>Preferred Genres (click to toggle)</span></div>
+            <div id="profileGenresPicker" class="btn-group"></div>
+          </div>
+          <div class="control-box">
+            <div class="control-label"><span>Favorite Themes, Directors, or Actors</span></div>
+            <input type="text" id="profileKeywordsInput" placeholder="e.g., Christopher Nolan, space, heist, cyberpunk" oninput="saveKeywordsDebounced()" />
+            <p style="font-size: 0.77rem; color: var(--text-muted); margin-top: 0.55rem;">
+              Comma-separated preferences are vectorized into your live TF-IDF personal interest profile.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Your Rated Movies &amp; Watchlist</div>
+            <div class="panel-sub">Rate at least 2–3 movies to activate SVD Collaborative Filtering fold-in for your profile.</div>
+          </div>
+        </div>
+        <div id="myRatedGrid" class="movies-grid"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Quick Taste Calibration (Rate Popular Movies)</div>
+            <div class="panel-sub">Click stars on any of these iconic titles to teach the hybrid model your personal taste.</div>
+          </div>
+        </div>
+        <div id="calibrationGrid" class="movies-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MOVIE DETAIL MODAL -->
+  <div id="movieModal" class="modal-backdrop" onclick="if(event.target===this) closeModal()">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeModal()">✕</button>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <!-- USER LOGIN / SIGN UP MODAL -->
+  <div id="authModal" class="modal-backdrop" onclick="if(event.target===this) closeAuthModal()">
+    <div class="modal-box auth-modal-box">
+      <button class="modal-close" onclick="closeAuthModal()">✕</button>
+      <div style="text-align:center; margin-bottom:1.1rem;">
+        <div class="brand-pill-tag" style="display:inline-block; margin-bottom:0.45rem;">MOVIE MATE ACCOUNT</div>
+        <h2 id="authModalTitle" style="font-size:1.45rem; font-weight:800;">Sign In to Movie Mate</h2>
+        <p style="font-size:0.84rem; color:var(--text-muted); margin-top:0.25rem;">
+          Save your personal movie ratings, watchlist, and hybrid taste profile across sessions.
+        </p>
+      </div>
+
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="authTabLogin" onclick="setAuthMode('login')">Sign In</button>
+        <button class="auth-tab" id="authTabRegister" onclick="setAuthMode('register')">Create Account</button>
+      </div>
+
+      <form id="authForm" onsubmit="submitAuthForm(event)" style="display:grid; gap:0.85rem;">
+        <div>
+          <label class="control-label" style="margin-bottom:0.3rem;">Username</label>
+          <input type="text" id="authUsername" placeholder="e.g., alex_cinema" required autocomplete="username" />
+        </div>
+        <div id="authDisplayNameRow" style="display:none;">
+          <label class="control-label" style="margin-bottom:0.3rem;">Display Name</label>
+          <input type="text" id="authDisplayName" placeholder="e.g., Alex" />
+        </div>
+        <div>
+          <label class="control-label" style="margin-bottom:0.3rem;">Password</label>
+          <input type="password" id="authPassword" placeholder="Enter password (min 4 chars)" required autocomplete="current-password" />
+        </div>
+        <div id="authError" class="auth-error" style="display:none;"></div>
+        <button type="submit" class="primary-btn" id="authSubmitBtn" style="width:100%; padding:0.7rem;">Sign In</button>
+      </form>
+
+      <div class="auth-divider"><span>or try instantly</span></div>
+      <button type="button" class="secondary-btn" style="width:100%;" onclick="loginDemoAccount()">
+        ⚡ Quick Demo Login (demo / demo123)
+      </button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
