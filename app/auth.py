@@ -1,18 +1,39 @@
 import hashlib
 import hmac
 import json
+import os
 import secrets
 import sqlite3
+import tempfile
 from pathlib import Path
 from typing import Optional
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DB_PATH = BASE_DIR / "data" / "users.db"
+
+
+def _resolve_db_path() -> Path:
+    if os.environ.get("VERCEL"):
+        return Path(tempfile.gettempdir()) / "moviemate_users.db"
+    local_dir = BASE_DIR / "data"
+    try:
+        local_dir.mkdir(parents=True, exist_ok=True)
+        probe = local_dir / ".write_probe"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+        return local_dir / "users.db"
+    except Exception:
+        return Path(tempfile.gettempdir()) / "moviemate_users.db"
+
+
+DB_PATH = _resolve_db_path()
+_INITIALIZED = False
 
 
 def _get_conn() -> sqlite3.Connection:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(DB_PATH))
+    global _INITIALIZED
+    if not _INITIALIZED:
+        init_db()
+    conn = sqlite3.connect(str(DB_PATH), timeout=10)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -23,7 +44,11 @@ def _hash_password(password: str, salt: str) -> str:
 
 
 def init_db():
-    with _get_conn() as conn:
+    global _INITIALIZED
+    if _INITIALIZED:
+        return
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(str(DB_PATH), timeout=10) as conn:
         conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS users (
@@ -53,7 +78,6 @@ def init_db():
             );
             """
         )
-        # Ensure a demo account exists for quick testing
         row = conn.execute("SELECT id FROM users WHERE username = ?", ("demo",)).fetchone()
         if row is None:
             salt = secrets.token_hex(16)
@@ -67,6 +91,7 @@ def init_db():
                 "INSERT INTO user_profiles (user_id, genres_json, keywords) VALUES (?, ?, ?)",
                 (uid, json.dumps(["Science Fiction", "Thriller"]), "mind-bending, Christopher Nolan"),
             )
+    _INITIALIZED = True
 
 
 def _serialize_user(conn: sqlite3.Connection, user_row: sqlite3.Row) -> dict:

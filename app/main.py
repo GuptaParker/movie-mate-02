@@ -193,10 +193,10 @@ def get_poster(catalog_id: int):
     rec = get_rec()
     if catalog_id < 0 or catalog_id >= len(rec.catalog):
         raise HTTPException(status_code=404, detail="Movie not found")
-    row = rec.catalog.iloc[catalog_id]
-    year_val = int(row["year"]) if str(row["year"]) != "nan" and row["year"] is not None else None
-    imdb_val = str(row["imdb_id"]) if "imdb_id" in rec.catalog.columns and row["imdb_id"] else ""
-    tmdb_poster = str(row["poster_path"]) if isinstance(row["poster_path"], str) else ""
+    row = rec.catalog[catalog_id]
+    year_val = row.get("year")
+    imdb_val = str(row.get("imdb_id") or "")
+    tmdb_poster = str(row.get("poster_path") or "")
     url = poster_resolver.resolve_poster_url(
         catalog_id=catalog_id,
         title=str(row["title"]),

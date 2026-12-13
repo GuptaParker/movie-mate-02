@@ -7,6 +7,10 @@ __pycache__/
 # Raw datasets (>100MB credits.csv exceeds GitHub's file limit)
 data/raw/
 
+# Legacy pickle/scipy processed files (replaced by portable .json.gz / tfidf_csr.npz)
+data/processed/*.pkl
+data/processed/tfidf_matrix.npz
+
 # Runtime SQLite databases (user accounts & poster cache)
 data/users.db
 data/posters.db

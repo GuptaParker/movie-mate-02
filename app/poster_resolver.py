@@ -1,16 +1,38 @@
 import json
+import os
 import re
 import sqlite3
+import tempfile
 import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Optional
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DB_PATH = BASE_DIR / "data" / "posters.db"
+
+
+def _resolve_poster_db_path() -> Path:
+    if os.environ.get("VERCEL"):
+        return Path(tempfile.gettempdir()) / "moviemate_posters.db"
+    local_dir = BASE_DIR / "data"
+    try:
+        local_dir.mkdir(parents=True, exist_ok=True)
+        probe = local_dir / ".poster_probe"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+        return local_dir / "posters.db"
+    except Exception:
+        return Path(tempfile.gettempdir()) / "moviemate_posters.db"
+
+
+DB_PATH = _resolve_poster_db_path()
+_INITIALIZED = False
 
 
 def init_poster_db():
+    global _INITIALIZED
+    if _INITIALIZED:
+        return
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(str(DB_PATH), timeout=10) as conn:
         conn.execute(
@@ -22,9 +44,12 @@ def init_poster_db():
             )
             """
         )
+    _INITIALIZED = True
 
 
 def _get_cached(catalog_id: int) -> Optional[str]:
+    if not _INITIALIZED:
+        init_poster_db()
     try:
         with sqlite3.connect(str(DB_PATH), timeout=10) as conn:
             row = conn.execute("SELECT poster_url FROM poster_cache WHERE catalog_id = ?", (catalog_id,)).fetchone()
@@ -34,6 +59,8 @@ def _get_cached(catalog_id: int) -> Optional[str]:
 
 
 def _set_cached(catalog_id: int, poster_url: str):
+    if not _INITIALIZED:
+        init_poster_db()
     try:
         with sqlite3.connect(str(DB_PATH), timeout=10) as conn:
             conn.execute(
@@ -95,7 +122,7 @@ def resolve_poster_url(catalog_id: int, title: str, year: Optional[int], imdb_id
             if img:
                 resolved = _resize_imdb_url(img)
 
-    # 2. Title + year lookup via IMDb public suggestion CDN (handles Netflix-only & MovieLens titles)
+    # 2. Title + year lookup via IMDb public suggestion CDN
     if not resolved and title:
         clean = re.sub(r"[^a-zA-Z0-9\s]", " ", title).strip()
         first_ch = next((c.lower() for c in clean if c.isalnum()), "a")
