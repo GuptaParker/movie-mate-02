@@ -12,6 +12,8 @@ from app.recommender import HybridRecommender
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
+if not FRONTEND_DIR.exists():
+    FRONTEND_DIR = Path.cwd() / "frontend"
 
 app = FastAPI(
     title="Movie Mate — Hybrid Movie Recommendation System",
@@ -247,10 +249,18 @@ def recommend_hybrid(req: HybridRequest):
     )
 
 
-if FRONTEND_DIR.exists():
-    app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
+@app.get("/static/{file_path:path}")
+def serve_static(file_path: str):
+    base = FRONTEND_DIR.resolve()
+    target = (base / file_path).resolve()
+    if not str(target).startswith(str(base)) or not target.is_file():
+        raise HTTPException(status_code=404, detail="Static file not found")
+    return FileResponse(str(target))
 
 
 @app.get("/")
 def serve_index():
-    return FileResponse(str(FRONTEND_DIR / "index.html"))
+    index_path = FRONTEND_DIR / "index.html"
+    if not index_path.is_file():
+        raise HTTPException(status_code=404, detail="Frontend index.html not found")
+    return FileResponse(str(index_path))
